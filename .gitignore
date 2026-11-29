@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment
+.env
+.env.local
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+frontend/.env*.local
+*.tsbuildinfo
+
+# Downloaded runtime cache (keep committed offline sample_data/)
+data_cache/*
+!data_cache/.gitkeep
+!sample_data/*
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

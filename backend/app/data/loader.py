@@ -40,6 +40,12 @@ class LoadedDataset:
     funding_source: str
 
 
+def _epoch_seconds(ts_series: pd.Series) -> pd.Series:
+    """Convert UTC datetime Series to Unix epoch seconds regardless of Pandas unit (s/ms/us/ns)."""
+    utc = pd.to_datetime(ts_series, utc=True)
+    return ((utc - pd.Timestamp("1970-01-01", tz="UTC")) // pd.Timedelta(seconds=1)).astype("int64")
+
+
 def merge_funding_onto_candles(
     candles_df: pd.DataFrame,
     funding_df: pd.DataFrame | None,
@@ -63,7 +69,7 @@ def merge_funding_onto_candles(
     out = out.sort_values("ts").reset_index(drop=True)
 
     # Identify which candles cross an 8-hour boundary relative to the prior bar (or align exactly to 8h).
-    ts_s = out["ts"].astype("int64") // 10**9
+    ts_s = _epoch_seconds(out["ts"])
     epoch_8h = ts_s // (8 * 3600)
     is_boundary_exact = (ts_s % (8 * 3600)) == 0
     crossed_boundary = epoch_8h != epoch_8h.shift(1, fill_value=epoch_8h.iloc[0])
@@ -73,7 +79,7 @@ def merge_funding_onto_candles(
     if funding_df is not None and not funding_df.empty:
         f_work = funding_df[CANONICAL_FUNDING_COLS].copy()
         f_work["ts"] = pd.to_datetime(f_work["ts"], utc=True)
-        f_epoch_8h = (f_work["ts"].astype("int64") // 10**9) // (8 * 3600)
+        f_epoch_8h = _epoch_seconds(f_work["ts"]) // (8 * 3600)
         for grp_epoch, rate in zip(f_epoch_8h, f_work["funding_rate"].astype(float)):
             funding_lookup[int(grp_epoch)] = float(rate)
 

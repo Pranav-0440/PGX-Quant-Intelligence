@@ -20,7 +20,7 @@ def compute_dataset_hash(
         h.update(b"EMPTY_CANDLES")
     else:
         norm = candles_df[CANONICAL_KLINE_COLS].copy()
-        norm["ts"] = pd.to_datetime(norm["ts"], utc=True)
+        norm["ts"] = pd.to_datetime(norm["ts"], utc=True).dt.as_unit("ns")
         norm = norm.sort_values("ts").reset_index(drop=True)
         for col in CANONICAL_KLINE_COLS[1:]:
             norm[col] = norm[col].astype("float64")
@@ -28,7 +28,7 @@ def compute_dataset_hash(
 
     if funding_df is not None and not funding_df.empty:
         fnorm = funding_df[CANONICAL_FUNDING_COLS].copy()
-        fnorm["ts"] = pd.to_datetime(fnorm["ts"], utc=True)
+        fnorm["ts"] = pd.to_datetime(fnorm["ts"], utc=True).dt.as_unit("ns")
         fnorm = fnorm.sort_values("ts").reset_index(drop=True)
         fnorm["funding_rate"] = fnorm["funding_rate"].astype("float64")
         h.update(pd.util.hash_pandas_object(fnorm, index=True).values.tobytes())

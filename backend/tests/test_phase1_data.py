@@ -123,6 +123,15 @@ def test_funding_merge_historical_and_constant_fallback() -> None:
     assert fb["funding_rate"].tolist() == pytest.approx([0.00025] * len(fb))
     assert (merged_const.loc[~merged_const["is_funding_bar"], "funding_rate"] == 0.0).all()
 
+    # Regression for Pandas 3.0 microsecond (us) datetime resolution vs Pandas 2.x (ns)
+    candles_us = candles.copy()
+    funding_us = funding.copy()
+    candles_us["ts"] = candles_us["ts"].dt.as_unit("us")
+    funding_us["ts"] = funding_us["ts"].dt.as_unit("us")
+    merged_us = merge_funding_onto_candles(candles_us, funding_us, default_funding_rate=0.0001)
+    assert int(merged_us["is_funding_bar"].sum()) == len(funding)
+    assert compute_dataset_hash(candles_us, funding_us) == compute_dataset_hash(candles, funding)
+
 
 def test_sample_data_committed_two_years_offline() -> None:
     loader = MarketDataLoader()

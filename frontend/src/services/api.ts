@@ -1,7 +1,11 @@
 /** Typed API client wrapper for PGX Quant Intelligence FastAPI backend. */
 
 const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
+  process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, "") || "http://localhost:8000";
+
+export function getApiBaseUrl(): string {
+  return API_BASE;
+}
 
 export interface HealthInfo {
   status: string;

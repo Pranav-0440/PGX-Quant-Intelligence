@@ -16,12 +16,14 @@ htmlcov/
 .env
 .env.local
 
-# Node / Next.js
+# Node / Next.js / Vercel
 frontend/node_modules/
 frontend/.next/
 frontend/out/
 frontend/build/
 frontend/.env*.local
+.vercel
+frontend/.vercel
 *.tsbuildinfo
 
 # Downloaded runtime cache (keep committed offline sample_data/)

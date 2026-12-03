@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, HealthInfo } from "@/services/api";
+import { api, getApiBaseUrl, HealthInfo } from "@/services/api";
 
 const NAV_ITEMS = [
   { href: "/", label: "Backtest" },
@@ -67,8 +67,11 @@ export function Navbar() {
               API {health.status} · {health.database} · {health.mock_llm ? "MOCK_LLM" : "LIVE_LLM"}
             </span>
           ) : offline ? (
-            <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 font-mono text-rose-400">
-              API offline
+            <span
+              title={`Target backend: ${getApiBaseUrl()}`}
+              className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 font-mono text-rose-400"
+            >
+              API offline / waking up
             </span>
           ) : null}
         </div>

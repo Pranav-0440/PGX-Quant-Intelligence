@@ -31,8 +31,13 @@ except ImportError:  # pragma: no cover - local env fallback if pydantic-setting
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_CACHE_DIR = REPO_ROOT / "data_cache"
-DEFAULT_SAMPLE_DIR = REPO_ROOT / "sample_data"
+IS_VERCEL = bool(os.getenv("VERCEL"))
+DEFAULT_CACHE_DIR = Path("/tmp/pgx_data_cache") if IS_VERCEL else (REPO_ROOT / "data_cache")
+DEFAULT_SAMPLE_DIR = (
+    (Path(__file__).resolve().parents[2] / "sample_data")
+    if (Path(__file__).resolve().parents[2] / "sample_data").exists()
+    else (REPO_ROOT / "sample_data")
+)
 DEFAULT_SQLITE_PATH = DEFAULT_CACHE_DIR / "pgx.db"
 
 

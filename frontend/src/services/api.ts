@@ -1,10 +1,10 @@
 /** Typed API client wrapper for PGX Quant Intelligence FastAPI backend. */
 
 const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, "") || "http://localhost:8000";
+  process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, "") || "";
 
 export function getApiBaseUrl(): string {
-  return API_BASE;
+  return API_BASE || "(same-origin /api rewrite)";
 }
 
 export interface HealthInfo {
@@ -281,7 +281,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  health: () => request<HealthInfo>("/health"),
+  health: () => request<HealthInfo>("/api/health"),
   datasets: () => request<DatasetInfo[]>("/api/v1/market-data/datasets"),
   strategies: () => request<StrategyInfo[]>("/api/v1/strategies"),
   listBacktests: () => request<BacktestSummary[]>("/api/v1/backtests"),

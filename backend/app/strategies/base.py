@@ -21,13 +21,15 @@ Custom Python Strategy Example:
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.engine.data_feed import CausalHistoryView
-from app.engine.events import SignalEvent
 from app.strategies.indicators import adx_last, atr_series, ema_series
+
+if TYPE_CHECKING:
+    from app.engine.data_feed import CausalHistoryView
+    from app.engine.events import SignalEvent
 
 
 class StrategyParamSpec(BaseModel):

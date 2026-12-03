@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
-from app.engine.data_feed import CausalHistoryView
 from app.strategies.base import Strategy, StrategyFilters, StrategyParamSpec
 from app.strategies.indicators import ema_series, rsi_series, sma_series
+
+if TYPE_CHECKING:
+    from app.engine.data_feed import CausalHistoryView
 
 
 class SmaEmaCrossoverStrategy(Strategy):

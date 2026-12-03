@@ -50,16 +50,17 @@ class SmaEmaCrossoverStrategy(Strategy):
             return 0
 
         if ma_type == "sma":
-            f_arr = sma_series(closes, fast_n)
-            s_arr = sma_series(closes, slow_n)
+            f_cur = float(closes[-fast_n:].mean())
+            f_prev = float(closes[-(fast_n + 1) : -1].mean())
+            s_cur = float(closes[-slow_n:].mean())
+            s_prev = float(closes[-(slow_n + 1) : -1].mean())
         else:
             f_arr = ema_series(closes, fast_n)
             s_arr = ema_series(closes, slow_n)
-
-        f_cur, f_prev = float(f_arr[-1]), float(f_arr[-2])
-        s_cur, s_prev = float(s_arr[-1]), float(s_arr[-2])
-        if np.isnan(f_prev) or np.isnan(s_prev) or np.isnan(f_cur) or np.isnan(s_cur):
-            return 0
+            f_cur, f_prev = float(f_arr[-1]), float(f_arr[-2])
+            s_cur, s_prev = float(s_arr[-1]), float(s_arr[-2])
+            if np.isnan(f_prev) or np.isnan(s_prev) or np.isnan(f_cur) or np.isnan(s_cur):
+                return 0
 
         cross_up = f_cur > s_cur and f_prev <= s_prev
         cross_dn = f_cur < s_cur and f_prev >= s_prev

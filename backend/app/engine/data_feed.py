@@ -24,9 +24,16 @@ class CausalHistoryView:
     LookAheadViolationError on any request with index > t.
     """
 
-    def __init__(self, arrays: dict[str, np.ndarray], timestamps: np.ndarray, t: int) -> None:
+    def __init__(
+        self,
+        arrays: dict[str, np.ndarray],
+        timestamps: np.ndarray,
+        py_timestamps: list,
+        t: int,
+    ) -> None:
         self._arrays = arrays
         self._ts = timestamps
+        self._py_ts = py_timestamps
         self._t = int(t)
 
     @property
@@ -38,7 +45,7 @@ class CausalHistoryView:
         t = self._t
         return CandleBar(
             bar_idx=t,
-            ts=pd.Timestamp(self._ts[t]).to_pydatetime(),
+            ts=self._py_ts[t],
             open=float(self._arrays["open"][t]),
             high=float(self._arrays["high"][t]),
             low=float(self._arrays["low"][t]),
@@ -54,9 +61,7 @@ class CausalHistoryView:
         arr = self._arrays[column]
         end = self._t + 1
         start = 0 if n is None else max(0, end - int(n))
-        view = arr[start:end]
-        view.setflags(write=False)
-        return view
+        return arr[start:end]
 
     def bar_at(self, idx: int) -> CandleBar:
         """Fetch bar at explicit index idx; raises LookAheadViolationError if idx > t."""
@@ -68,7 +73,7 @@ class CausalHistoryView:
             raise IndexError(f"Negative bar index {idx} not permitted")
         return CandleBar(
             bar_idx=idx,
-            ts=pd.Timestamp(self._ts[idx]).to_pydatetime(),
+            ts=self._py_ts[idx],
             open=float(self._arrays["open"][idx]),
             high=float(self._arrays["high"][idx]),
             low=float(self._arrays["low"][idx]),
@@ -110,6 +115,7 @@ class CausalDataFeed:
 
         self._n = len(work)
         self._ts = work["ts"].to_numpy()
+        self._py_ts = [ts.to_pydatetime() for ts in pd.DatetimeIndex(work["ts"])]
         self._arrays: dict[str, np.ndarray] = {
             "open": work["open"].to_numpy(dtype=float),
             "high": work["high"].to_numpy(dtype=float),
@@ -128,6 +134,8 @@ class CausalDataFeed:
                 else np.zeros(self._n, dtype=float)
             ),
         }
+        for arr in self._arrays.values():
+            arr.setflags(write=False)
 
     def __len__(self) -> int:
         return self._n
@@ -143,7 +151,7 @@ class CausalDataFeed:
         """Internal engine access to bar idx (never exposed directly to strategies for > t)."""
         return CandleBar(
             bar_idx=idx,
-            ts=pd.Timestamp(self._ts[idx]).to_pydatetime(),
+            ts=self._py_ts[idx],
             open=float(self._arrays["open"][idx]),
             high=float(self._arrays["high"][idx]),
             low=float(self._arrays["low"][idx]),
@@ -156,4 +164,4 @@ class CausalDataFeed:
 
     def history_view(self, t: int) -> CausalHistoryView:
         """Return causal view capped strictly at bar t."""
-        return CausalHistoryView(self._arrays, self._ts, t)
+        return CausalHistoryView(self._arrays, self._ts, self._py_ts, t)

@@ -19,6 +19,7 @@ from app.critic.schemas import (
     ClosedLoopIteration,
     CriticReport,
     DebateArgument,
+    Evidence,
     JudgeReport,
     LLMCallStats,
     Modification,
@@ -180,7 +181,7 @@ def run_closed_loop(
                 modification_ref=f"{mod.type}:{mod.params}",
                 decision="inconclusive",
                 reasoning=f"Modification rejected by whitelist guard: {exc}",
-                evidence=[{"field": "before.oos_sharpe", "value": f"{before_sum['oos_sharpe']:.4f}"}],  # type: ignore[list-item]
+                evidence=[Evidence(field="before.oos_sharpe", value=f"{before_sum['oos_sharpe']:.4f}")],
                 before_after={"oos_sharpe": {"before": before_sum["oos_sharpe"], "after": before_sum["oos_sharpe"]}},
             )
             iterations.append(

@@ -22,9 +22,15 @@ class SmaEmaCrossoverStrategy(Strategy):
     def __init__(self, params: dict[str, Any] | None = None, filters: StrategyFilters | None = None) -> None:
         super().__init__(params=params, filters=filters)
         self._last_target: Literal[-1, 0, 1] = 0
+        self._bars_seen: int = 0
+        self._ema_fast: float = 0.0
+        self._ema_slow: float = 0.0
 
     def reset(self) -> None:
         self._last_target = 0
+        self._bars_seen = 0
+        self._ema_fast = 0.0
+        self._ema_slow = 0.0
 
     @classmethod
     def param_schema(cls) -> dict[str, StrategyParamSpec]:
@@ -45,24 +51,32 @@ class SmaEmaCrossoverStrategy(Strategy):
         ma_type = str(self.params["ma_type"])
         allow_short = bool(self.params["allow_short"])
 
-        # For EMA warm-up stability, use up to 4*slow bars; for SMA exact slow_n + 2 is exact.
-        lookback = (slow_n + 2) if ma_type == "sma" else max(slow_n * 4, 200)
-        closes = view.tail("close", lookback)
-        if len(closes) < slow_n + 1:
-            return 0
-
         if ma_type == "sma":
+            closes = view.tail("close", slow_n + 2)
+            if len(closes) < slow_n + 1:
+                return 0
             f_cur = float(closes[-fast_n:].mean())
             f_prev = float(closes[-(fast_n + 1) : -1].mean())
             s_cur = float(closes[-slow_n:].mean())
             s_prev = float(closes[-(slow_n + 1) : -1].mean())
         else:
-            f_arr = ema_series(closes, fast_n)
-            s_arr = ema_series(closes, slow_n)
-            f_cur, f_prev = float(f_arr[-1]), float(f_arr[-2])
-            s_cur, s_prev = float(s_arr[-1]), float(s_arr[-2])
-            if np.isnan(f_prev) or np.isnan(s_prev) or np.isnan(f_cur) or np.isnan(s_cur):
+            # O(1) strictly causal incremental EMA using only current bar close
+            c = view.current.close
+            self._bars_seen += 1
+            if self._bars_seen == 1:
+                self._ema_fast = c
+                self._ema_slow = c
                 return 0
+            f_prev = self._ema_fast
+            s_prev = self._ema_slow
+            af = 2.0 / (fast_n + 1.0)
+            as_ = 2.0 / (slow_n + 1.0)
+            self._ema_fast = af * c + (1.0 - af) * f_prev
+            self._ema_slow = as_ * c + (1.0 - as_) * s_prev
+            if self._bars_seen < slow_n + 1:
+                return 0
+            f_cur = self._ema_fast
+            s_cur = self._ema_slow
 
         cross_up = f_cur > s_cur and f_prev <= s_prev
         cross_dn = f_cur < s_cur and f_prev >= s_prev
@@ -90,9 +104,23 @@ class RsiMeanReversionStrategy(Strategy):
     def __init__(self, params: dict[str, Any] | None = None, filters: StrategyFilters | None = None) -> None:
         super().__init__(params=params, filters=filters)
         self._last_target: Literal[-1, 0, 1] = 0
+        self._bars_seen: int = 0
+        self._prev_close: float = 0.0
+        self._avg_up: float = 0.0
+        self._avg_dn: float = 0.0
+        self._init_up_sum: float = 0.0
+        self._init_dn_sum: float = 0.0
+        self._prev_rsi: float | None = None
 
     def reset(self) -> None:
         self._last_target = 0
+        self._bars_seen = 0
+        self._prev_close = 0.0
+        self._avg_up = 0.0
+        self._avg_dn = 0.0
+        self._init_up_sum = 0.0
+        self._init_dn_sum = 0.0
+        self._prev_rsi = None
 
     @classmethod
     def param_schema(cls) -> dict[str, StrategyParamSpec]:
@@ -115,12 +143,38 @@ class RsiMeanReversionStrategy(Strategy):
         mid = float(self.params["exit_midline"])
         allow_short = bool(self.params["allow_short"])
 
-        closes = view.tail("close", period * 6 + 10)
-        if len(closes) < period + 2:
+        c = view.current.close
+        self._bars_seen += 1
+        if self._bars_seen == 1:
+            self._prev_close = c
             return 0
-        r_arr = rsi_series(closes, period)
-        r_cur, r_prev = float(r_arr[-1]), float(r_arr[-2])
-        if np.isnan(r_cur) or np.isnan(r_prev):
+
+        delta = c - self._prev_close
+        self._prev_close = c
+        up = delta if delta > 0.0 else 0.0
+        dn = -delta if delta < 0.0 else 0.0
+
+        if self._bars_seen <= period + 1:
+            self._init_up_sum += up
+            self._init_dn_sum += dn
+            if self._bars_seen < period + 1:
+                return 0
+            self._avg_up = self._init_up_sum / float(period)
+            self._avg_dn = self._init_dn_sum / float(period)
+        else:
+            alpha = 1.0 / float(period)
+            self._avg_up = alpha * up + (1.0 - alpha) * self._avg_up
+            self._avg_dn = alpha * dn + (1.0 - alpha) * self._avg_dn
+
+        if self._avg_dn == 0.0:
+            r_cur = 100.0 if self._avg_up > 0.0 else 50.0
+        else:
+            rs = self._avg_up / self._avg_dn
+            r_cur = 100.0 - 100.0 / (1.0 + rs)
+
+        r_prev = self._prev_rsi
+        self._prev_rsi = r_cur
+        if r_prev is None:
             return 0
 
         if self._last_target == 1:

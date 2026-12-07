@@ -250,7 +250,7 @@ class MockLLMClient(LLMClient):
                 )
             )
 
-        if liqs > 0 or prob_ruin > 0.15 or dd_p95 < -0.35:
+        if liqs > 0 or (leverage > 2.0 and (prob_ruin > 0.15 or dd_p95 < -0.35)):
             weaknesses.append(
                 Weakness(
                     title="Severe leverage and tail drawdown risk",
@@ -264,6 +264,22 @@ class MockLLMClient(LLMClient):
                         _ev("trade_summary.liquidation_count", liqs),
                         _ev("robustness.monte_carlo.prob_ruin", prob_ruin),
                         _ev("robustness.monte_carlo.dd_p95", dd_p95),
+                    ],
+                )
+            )
+        elif prob_ruin > 0.15 or dd_p95 < -0.45:
+            weaknesses.append(
+                Weakness(
+                    title="Elevated tail drawdown risk",
+                    severity="medium",
+                    explanation=(
+                        f"Monte Carlo 95th-pct drawdown is {dd_p95:.4f} with "
+                        f"prob_ruin={prob_ruin:.4f} at leverage={leverage:.1f}x."
+                    ),
+                    evidence=[
+                        _ev("robustness.monte_carlo.dd_p95", dd_p95),
+                        _ev("robustness.monte_carlo.prob_ruin", prob_ruin),
+                        _ev("config.leverage", leverage),
                     ],
                 )
             )

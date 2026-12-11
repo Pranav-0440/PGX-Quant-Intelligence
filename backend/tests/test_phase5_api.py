@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect
 
@@ -28,17 +30,33 @@ def api_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     get_settings.cache_clear()
 
 
-def test_alembic_upgrade_and_downgrade_head(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def _find_alembic_exe() -> str:
+    cand = Path(sys.executable).parent / ("alembic.exe" if sys.platform == "win32" else "alembic")
+    if cand.exists():
+        return str(cand)
+    found = shutil.which("alembic")
+    if found:
+        return found
+    raise FileNotFoundError("alembic CLI executable not found in virtualenv or PATH")
+
+
+def test_alembic_upgrade_and_downgrade_head(tmp_path: Path) -> None:
     db_path = tmp_path / "alembic_mig.db"
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_path.as_posix()}")
-    get_settings.cache_clear()
-
+    db_url = f"sqlite:///{db_path.as_posix()}"
     backend_dir = Path(__file__).resolve().parents[1]
-    alembic_cfg = Config(str(backend_dir / "alembic.ini"))
-    alembic_cfg.set_main_option("script_location", str(backend_dir / "alembic"))
+    env = {**os.environ, "DATABASE_URL": db_url, "MOCK_LLM": "1"}
+    alembic_exe = _find_alembic_exe()
 
-    command.upgrade(alembic_cfg, "head")
-    eng = get_engine(f"sqlite:///{db_path.as_posix()}")
+    up1 = subprocess.run(
+        [alembic_exe, "upgrade", "head"],
+        cwd=backend_dir,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert up1.returncode == 0
+    eng = get_engine(db_url)
     tables = set(inspect(eng).get_table_names())
     assert {
         "backtest_runs",
@@ -48,15 +66,29 @@ def test_alembic_upgrade_and_downgrade_head(tmp_path: Path, monkeypatch: pytest.
         "critic_reports",
     }.issubset(tables)
 
-    command.downgrade(alembic_cfg, "base")
+    down = subprocess.run(
+        [alembic_exe, "downgrade", "base"],
+        cwd=backend_dir,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert down.returncode == 0
     tables_after_down = set(inspect(eng).get_table_names())
     assert "backtest_runs" not in tables_after_down
 
-    command.upgrade(alembic_cfg, "head")
+    subprocess.run(
+        [alembic_exe, "upgrade", "head"],
+        cwd=backend_dir,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     tables_reup = set(inspect(eng).get_table_names())
     assert "critic_reports" in tables_reup
     eng.dispose()
-    get_settings.cache_clear()
 
 
 def test_system_strategies_and_market_data_endpoints(api_client: TestClient) -> None:

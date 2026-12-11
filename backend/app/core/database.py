@@ -50,6 +50,8 @@ def get_engine(database_url: str | None = None) -> Engine:
     global _engine, _SessionLocal, _configured_url
     url = database_url or get_settings().database_url
     if _engine is None or _configured_url != url:
+        if _engine is not None:
+            _engine.dispose()
         _engine = _build_engine(url)
         _SessionLocal = sessionmaker(
             autocommit=False, autoflush=False, bind=_engine, expire_on_commit=False
@@ -63,6 +65,13 @@ def get_session_factory(database_url: str | None = None) -> sessionmaker[Session
     get_engine(database_url)
     assert _SessionLocal is not None
     return _SessionLocal
+
+
+def init_db(database_url: str | None = None) -> None:
+    """Ensure all ORM tables exist on the configured engine (SQLite & quick-start safe)."""
+    import app.db.models  # noqa: F401  # register models with Base.metadata
+
+    Base.metadata.create_all(bind=get_engine(database_url))
 
 
 def get_db() -> Generator[Session, None, None]:

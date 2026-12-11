@@ -241,6 +241,7 @@ def run_closed_loop(
 
     return {
         "baseline_trust_score": base_analysis["trust_score"],
+        "baseline_robustness": base_analysis,
         "baseline_evidence_pack": base_analysis["evidence_pack"],
         "critic_report": critic_report,
         "critic_verification": critic_out["verification"],

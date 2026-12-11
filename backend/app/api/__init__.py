@@ -1,1 +1,1 @@
-"""FastAPI route package (Phase 5)."""
+"""FastAPI API package."""

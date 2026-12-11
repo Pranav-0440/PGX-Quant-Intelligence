@@ -57,6 +57,7 @@ def run_gallery_case(
         return {
             "case": case.model_dump(),
             "trust_score": closed["baseline_trust_score"],
+            "robustness": closed["baseline_robustness"],
             "evidence_pack": closed["baseline_evidence_pack"],
             "critic": {
                 "report": closed["critic_report"],

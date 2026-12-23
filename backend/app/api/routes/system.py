@@ -89,14 +89,29 @@ def list_datasets() -> list[dict[str, object]]:
 
 @router.post("/api/v1/market-data/load", tags=["market-data"])
 def load_dataset(payload: MarketDataLoadRequest) -> dict[str, object]:
+    loader = MarketDataLoader()
+    start_bound = normalize_date_bound(payload.start, is_end=False)
+    end_bound = normalize_date_bound(payload.end, is_end=True)
     try:
-        loaded = MarketDataLoader().load_dataset(
-            symbol=payload.symbol,
-            timeframe=payload.timeframe,
-            start=normalize_date_bound(payload.start, is_end=False),
-            end=normalize_date_bound(payload.end, is_end=True),
-            force_refresh=payload.force_refresh,
-        )
+        if payload.force_refresh:
+            from datetime import datetime, timezone
+
+            s_dt = datetime.fromisoformat((start_bound or "2024-11-01T00:00:00Z").replace("Z", "+00:00"))
+            e_dt = datetime.fromisoformat((end_bound or datetime.now(timezone.utc).isoformat()).replace("Z", "+00:00"))
+            loaded = loader.download_and_cache(
+                symbol=payload.symbol,
+                timeframe=payload.timeframe,
+                start_dt=s_dt,
+                end_dt=e_dt,
+                force_refresh=True,
+            )
+        else:
+            loaded = loader.load_dataset(
+                symbol=payload.symbol,
+                timeframe=payload.timeframe,
+                start=start_bound,
+                end=end_bound,
+            )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {
@@ -105,5 +120,5 @@ def load_dataset(payload: MarketDataLoadRequest) -> dict[str, object]:
         "tier": loaded.source_tier,
         "rows": len(loaded.merged),
         "dataset_hash": loaded.dataset_hash,
-        "validation": json_safe(loaded.quality_report),
+        "validation": json_safe(loaded.quality),
     }

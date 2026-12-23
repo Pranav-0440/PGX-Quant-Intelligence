@@ -14,18 +14,21 @@ from app.strategies.base import StrategyFilters
 class EngineConfigPayload(BaseModel):
     initial_capital: float = Field(default=10_000.0, gt=0.0)
     leverage: float = Field(default=1.0, ge=1.0, le=10.0)
-    maker_fee_bps: float = Field(default=2.0, ge=0.0, le=100.0)
+    maker_fee_bps: float = Field(default=4.0, ge=0.0, le=100.0)
     taker_fee_bps: float = Field(default=5.0, ge=0.0, le=100.0)
-    base_slippage_bps: float = Field(default=3.0, ge=0.0, le=100.0)
-    vol_slippage_mult: float = Field(default=0.10, ge=0.0, le=5.0)
+    base_slippage_bps: float = Field(default=2.0, ge=0.0, le=100.0)
+    vol_slippage_mult: float = Field(default=0.05, ge=0.0, le=5.0)
     stop_loss_pct: float | None = Field(default=None, gt=0.0, lt=1.0)
     take_profit_pct: float | None = Field(default=None, gt=0.0, lt=5.0)
     stop_loss_atr_mult: float | None = Field(default=None, gt=0.0, le=10.0)
     position_fraction: float = Field(default=1.0, gt=0.0, le=1.0)
-    sizing_mode: Literal["fixed_fraction", "volatility_targeted"] = "fixed_fraction"
+    fixed_notional_usd: float | None = Field(default=None, gt=0.0)
+    sizing_mode: Literal["fixed_fractional", "fixed_notional", "volatility_targeted"] = "fixed_notional"
+    risk_per_trade: float = Field(default=0.01, gt=0.0, le=0.25)
     target_vol_pct: float = Field(default=0.02, gt=0.0, le=0.25)
     maintenance_margin_rate: float = Field(default=0.005, ge=0.0, lt=0.25)
     max_drawdown_kill_switch: float | None = Field(default=None, gt=0.0, lt=1.0)
+    default_funding_rate: float = Field(default=0.0001, ge=-0.05, le=0.05)
     use_maker_for_signal_orders: bool = False
 
     def to_engine_config(self) -> EngineConfig:
